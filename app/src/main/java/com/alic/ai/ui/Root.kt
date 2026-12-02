@@ -54,8 +54,9 @@ fun rememberMicGate(vm: AlicViewModel): Gate {
 
 @Composable
 fun AlicRoot(vm: AlicViewModel) {
-    if (!vm.faceUnlocked) { FaceLockScreen { vm.faceUnlocked = true }; return }
     if (!vm.licenceReady) { LicenceScreen(vm); return }
+    if (!vm.appUnlocked) { AppLockScreen { vm.markUnlocked() }; return }
+    if (!vm.faceUnlocked) { FaceLockScreen { vm.faceUnlocked = true }; return }
     if (vm.showIntro) { IntroVideo { vm.finishIntro() }; return }
     val ctx = LocalContext.current
     val nav = rememberNavController()
@@ -119,6 +120,7 @@ fun AlicRoot(vm: AlicViewModel) {
             composable("notifications") { NotificationCenterScreen(nav) }
             composable("help") { HelpSupportScreen(nav) }
             composable("language") { LanguageScreen(vm, nav) }
+            composable("security") { SecuritySettingsScreen(nav) }
             composable("imagegen") { ImageGenScreen(vm, nav) }
             composable("fileassist") { FileAssistScreen(vm, nav) }
             composable("vision") { VisionScreen(vm, nav) }

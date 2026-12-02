@@ -6,6 +6,7 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -61,7 +62,7 @@ fun FaceLockScreen(onUnlocked: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color.Black).padding(28.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF020818), Color(0xFF0A2A6B), Color(0xFF020818)))).padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -71,7 +72,7 @@ fun FaceLockScreen(onUnlocked: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(msg, color = Color(0xFFB7CDBD), fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
-        RedButton(
+        BlueButton(
             when {
                 busy -> "Checking..."
                 setup -> "Register my face"

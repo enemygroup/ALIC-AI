@@ -134,6 +134,14 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
     var showIntro by mutableStateOf(false); private set
     /** False while the face lock is on (only when an owner face is saved). */
     var faceUnlocked by mutableStateOf(false)
+    /** PIN / fingerprint lock. Starts locked every time the app opens. */
+    var appUnlocked by mutableStateOf(false)
+
+    /** Called when the PIN or fingerprint succeeds. */
+    fun markUnlocked() {
+        com.alic.ai.security.AppPin.recordSuccess(ctx)
+        appUnlocked = true
+    }
     fun finishIntro() { showIntro = false }
 
     /** Re-checks the saved licence. Called on start and after sign-in or activation. */
@@ -152,6 +160,12 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        viewModelScope.launch {
+            com.alic.ai.security.AppLockBus.relock.drop(1).collect {
+                appUnlocked = false
+                faceUnlocked = !com.alic.ai.face.FaceLock.hasOwner(ctx)
+            }
+        }
         faceUnlocked = !com.alic.ai.face.FaceLock.hasOwner(ctx)
         voice.init()
         refreshLicence()

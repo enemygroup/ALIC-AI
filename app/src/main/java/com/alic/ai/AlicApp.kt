@@ -19,6 +19,16 @@ class AlicApp : Application() {
             previous?.uncaughtException(thread, error)
         }
         initLive()
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                com.alic.ai.security.AppPin.markBackground(this@AlicApp)
+            }
+            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                if (com.alic.ai.security.AppPin.shouldRelock(this@AlicApp)) {
+                    com.alic.ai.security.AppLockBus.relock.value = com.alic.ai.security.AppLockBus.relock.value + 1
+                }
+            }
+        })
         try { com.alic.ai.licence.LicenceManager(this).sendSavedCrash(File(filesDir, "crash.txt")) } catch (e: Exception) {}
         com.alic.ai.data.AlicRuleState.refresh(com.alic.ai.data.AlicRuleStore(this).all())
         try {

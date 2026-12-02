@@ -138,7 +138,11 @@ class ToolExecutor(private val ctx: Context, private val launcher: AppLauncher) 
 
     private fun playOrSearch(q: String, music: Boolean): String {
         val key = SecureStore(ctx).youtubeKey
-        if (key.isNotBlank()) return YouTubePlayer.playFirst(ctx, key, q, music)
+        if (key.isNotBlank()) {
+            val r = YouTubePlayer.playFirst(ctx, key, q, music)
+            if (!r.startsWith("YouTube refused") && !r.startsWith("Could not reach")) return r
+            // key rejected or no network for the API: fall back to search and tap the first result
+        }
         launcher.youtube(q, music)
         if (AlicAccessibilityService.instance == null) {
             return "Searched YouTube for $q. Turn on ALIC's Accessibility to start the first result automatically, or add a YouTube key in Settings."

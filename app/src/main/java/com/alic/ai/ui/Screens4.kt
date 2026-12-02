@@ -362,6 +362,7 @@ fun SettingsScreen(vm: AlicViewModel, nav: NavController) {
             ListRow(Icons.Filled.Gavel, uiBold("ALIC Rules"), uiBold("Your own rules for how ALIC behaves"), onClick = { nav.navigate("rules") })
 
             ListRow(Icons.Filled.Info, "Reply language", ReplyLanguages.byId(s.replyLanguage).label, onClick = { nav.navigate("language") })
+            ListRow(Icons.Filled.Lock, "Owner security", "PIN, fingerprint and lock status", onClick = { nav.navigate("security") })
             UpgradeRow()
 
             SectionTitle(uiBold("AUTOMATION"))

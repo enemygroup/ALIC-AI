@@ -20,7 +20,7 @@ import com.alic.ai.ui.AlicViewModel
 import com.alic.ai.ui.C
 import java.io.File
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val vm: AlicViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
