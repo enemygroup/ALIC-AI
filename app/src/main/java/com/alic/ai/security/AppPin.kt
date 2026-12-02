@@ -36,6 +36,7 @@ object AppPin {
     fun hasPin(ctx: Context): Boolean = prefs(ctx).contains("verifier") || prefs(ctx).contains("hash")
 
     fun setPin(ctx: Context, pin: String) {
+        if (pin.length < 4) return
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val wrapped = wrap(pbkdf2(pin, salt))
         prefs(ctx).edit()
@@ -47,12 +48,15 @@ object AppPin {
     }
 
     fun check(ctx: Context, pin: String): Boolean {
+        if (pin.isEmpty()) return false
         val p = prefs(ctx)
         val salt = unhex(p.getString("salt", null) ?: return false)
+        if (salt.isEmpty()) return false
         val verifier = p.getString("verifier", null)
         if (verifier != null) {
             val expected = unwrap(unhex(verifier)) ?: return false
-            return MessageDigest.isEqual(expected, pbkdf2(pin, salt))
+            val got = pbkdf2(pin, salt)
+            return got.isNotEmpty() && MessageDigest.isEqual(expected, got)
         }
         // Older installs stored a plain SHA-256. Verify once, then upgrade to the new format.
         val old = p.getString("hash", null) ?: return false
@@ -98,9 +102,12 @@ object AppPin {
     }
 
     // ---- crypto helpers ----
-    private fun pbkdf2(pin: String, salt: ByteArray): ByteArray {
+    /** Empty result means the key could not be derived (bad input); callers treat it as a failed check. */
+    private fun pbkdf2(pin: String, salt: ByteArray): ByteArray = try {
         val spec = PBEKeySpec(pin.toCharArray(), salt, ITERATIONS, 256)
-        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    } catch (e: Exception) {
+        ByteArray(0)
     }
 
     private fun wrapKey(): SecretKey {
