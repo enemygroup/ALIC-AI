@@ -79,7 +79,7 @@ fun FaceLockScreen(onUnlocked: () -> Unit) {
                 else -> "Scan face"
             },
             {
-                if (tries >= 5 || busy) return@RedButton
+                if (tries >= 5 || busy) return@BlueButton
                 val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra("android.intent.extras.CAMERA_FACING", 1)
                 if (i.resolveActivity(ctx.packageManager) == null) {
                     msg = "No camera app found on this phone."
