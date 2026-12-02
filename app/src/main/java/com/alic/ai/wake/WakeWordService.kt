@@ -205,9 +205,15 @@ class WakeWordService : Service() {
 
     /** Stops the wake AudioRecord. Returns only after the worker thread has released it. */
     fun pauseListening() {
+        val w: Thread?
         synchronized(lock) {
             generation++
-            joinWorker()
+            w = worker
+            worker = null
+        }
+        // Never block the UI thread here: the wait for the listener to stop runs on its own thread.
+        if (w != null && w !== Thread.currentThread()) {
+            Thread { try { w.join(2000) } catch (e: InterruptedException) {} }.start()
         }
         status.value = "Paused while a Gemini session is active"
     }

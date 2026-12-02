@@ -54,6 +54,7 @@ fun rememberMicGate(vm: AlicViewModel): Gate {
 
 @Composable
 fun AlicRoot(vm: AlicViewModel) {
+    if (!vm.faceUnlocked) { FaceLockScreen { vm.faceUnlocked = true }; return }
     if (!vm.licenceReady) { LicenceScreen(vm); return }
     if (vm.showIntro) { IntroVideo { vm.finishIntro() }; return }
     val ctx = LocalContext.current

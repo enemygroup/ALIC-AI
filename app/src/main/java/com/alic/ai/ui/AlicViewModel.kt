@@ -132,6 +132,8 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
     var licenceMsg by mutableStateOf(""); private set
     /** True right after the licence is accepted: the intro video plays before the app. */
     var showIntro by mutableStateOf(false); private set
+    /** False while the face lock is on (only when an owner face is saved). */
+    var faceUnlocked by mutableStateOf(false)
     fun finishIntro() { showIntro = false }
 
     /** Re-checks the saved licence. Called on start and after sign-in or activation. */
@@ -150,6 +152,7 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        faceUnlocked = !com.alic.ai.face.FaceLock.hasOwner(ctx)
         voice.init()
         refreshLicence()
         LiveSessionController.projectHook = { a -> startProject(a) }
