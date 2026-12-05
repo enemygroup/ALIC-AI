@@ -38,23 +38,43 @@ object NotificationStore {
 
 object MediaControl {
     fun run(ctx: Context, action: String): String {
-        val mgr = ctx.getSystemService(MediaSessionManager::class.java) ?: return "Media control is not available."
+        val a = action.trim().lowercase()
+        val mgr = ctx.getSystemService(MediaSessionManager::class.java)
         val sessions = try {
-            mgr.getActiveSessions(ComponentName(ctx, MediaListenerService::class.java))
+            mgr?.getActiveSessions(ComponentName(ctx, MediaListenerService::class.java))
         } catch (e: SecurityException) {
-            return "Turn on notification access for ALIC AI in Permissions first."
+            null
         }
-        val c = sessions.firstOrNull() ?: return "No music or video is playing right now."
-        val t = c.transportControls
-        val pos = c.playbackState?.position ?: 0L
-        return when (action.trim().lowercase()) {
-            "play", "resume" -> { t.play(); "Playing." }
-            "pause", "stop" -> { t.pause(); "Paused." }
-            "next" -> { t.skipToNext(); "Next track." }
-            "previous", "back_track" -> { t.skipToPrevious(); "Previous track." }
-            "forward" -> { t.seekTo(pos + 10_000L); "Forward 10 seconds." }
-            "rewind" -> { t.seekTo((pos - 10_000L).coerceAtLeast(0L)); "Back 10 seconds." }
-            else -> "Unknown media action \"$action\"."
+        val c = sessions?.firstOrNull()
+        if (c != null) {
+            val t = c.transportControls
+            val pos = c.playbackState?.position ?: 0L
+            return when (a) {
+                "play", "resume" -> { t.play(); "Playing." }
+                "pause", "stop" -> { t.pause(); "Paused." }
+                "next" -> { t.skipToNext(); "Next track." }
+                "previous", "back_track" -> { t.skipToPrevious(); "Previous track." }
+                "forward" -> { t.seekTo(pos + 10_000L); "Forward 10 seconds." }
+                "rewind" -> { t.seekTo((pos - 10_000L).coerceAtLeast(0L)); "Back 10 seconds." }
+                else -> "Unknown media action \"$action\"."
+            }
         }
+        // No media session: press the YouTube player's own button on screen
+        val label = when (a) {
+            "play", "resume" -> "Play"
+            "pause", "stop" -> "Pause"
+            "next" -> "Next video"
+            "previous", "back_track" -> "Previous video"
+            else -> ""
+        }
+        if (label.isEmpty()) return "Forward and rewind need Media control. Turn it on in Permissions."
+        if (AlicAccessibilityService.instance == null) {
+            return "Turn on ALIC's Accessibility (or Media control) in Permissions so I can control the player."
+        }
+        val ok = AlicAccessibilityService.clickByLabel { l ->
+            val x = l.trim()
+            x.equals(label, ignoreCase = true) || x.equals(label.replace("video", "track"), ignoreCase = true)
+        }
+        return if (ok) "Done: $label." else "I could not find the player's $label button. Keep the video open on screen."
     }
 }

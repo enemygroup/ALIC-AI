@@ -170,5 +170,15 @@ class SecureStore(ctx: Context) {
             if (prefs != null) prefs.edit().putString("youtube_key", v.trim()).apply() else memoryOnlyYouTube = v.trim()
         }
 
+    private var memGroq: String = ""
+    var groqKey: String
+        get() = prefs?.getString("groq_key", "") ?: memGroq
+        set(v) { if (prefs != null) prefs.edit().putString("groq_key", v.trim()).apply() else memGroq = v.trim() }
+
+    private var memTavily: String = ""
+    var tavilyKey: String
+        get() = prefs?.getString("tavily_key", "") ?: memTavily
+        set(v) { if (prefs != null) prefs.edit().putString("tavily_key", v.trim()).apply() else memTavily = v.trim() }
+
     val secureStorageAvailable: Boolean get() = prefs != null
 }

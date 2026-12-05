@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 fun FaceLockScreen(onUnlocked: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val setup = !FaceLock.hasOwner(ctx)
+    val setup = !FaceLock.hasOwner(ctx) || FaceLock.changing
     var tries by remember { mutableStateOf(0) }
     var msg by remember {
         mutableStateOf(if (setup) "Register your face. Only you will be able to open ALIC AI."
@@ -42,7 +42,7 @@ fun FaceLockScreen(onUnlocked: () -> Unit) {
         }
         busy = true
         scope.launch {
-            val f = FaceLock.featuresOf(bmp)
+            val f = FaceLock.featuresOf(ctx, bmp)
             busy = false
             if (f == null) {
                 msg = "No clear face found. Face the camera in good light."
@@ -50,6 +50,7 @@ fun FaceLockScreen(onUnlocked: () -> Unit) {
             }
             if (setup) {
                 FaceLock.saveOwner(ctx, f)
+                FaceLock.changing = false
                 onUnlocked()
             } else if (FaceLock.matches(ctx, f)) {
                 onUnlocked()

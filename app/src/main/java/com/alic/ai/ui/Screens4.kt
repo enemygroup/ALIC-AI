@@ -363,6 +363,7 @@ fun SettingsScreen(vm: AlicViewModel, nav: NavController) {
 
             ListRow(Icons.Filled.Info, "Reply language", ReplyLanguages.byId(s.replyLanguage).label, onClick = { nav.navigate("language") })
             ListRow(Icons.Filled.Lock, "Owner security", "PIN, fingerprint and lock status", onClick = { nav.navigate("security") })
+            ListRow(Icons.Filled.Info, "API keys", "Gemini, OpenAI, Groq, Tavily, YouTube", onClick = { nav.navigate("apikeys") })
             UpgradeRow()
 
             SectionTitle(uiBold("AUTOMATION"))

@@ -53,6 +53,16 @@ private const val PIN_LEN = 6
 
 /** Starts the fingerprint prompt (Android BiometricPrompt). [onFail] gets a readable message. */
 fun showFingerprint(activity: FragmentActivity, onOk: () -> Unit, onFail: (String) -> Unit) {
+    try {
+        showFingerprintUnsafe(activity, onOk, onFail)
+    } catch (e: SecurityException) {
+        onFail("Fingerprint is not allowed on this phone. Use your PIN.")
+    } catch (e: Exception) {
+        onFail("Fingerprint could not start. Use your PIN.")
+    }
+}
+
+private fun showFingerprintUnsafe(activity: FragmentActivity, onOk: () -> Unit, onFail: (String) -> Unit) {
     val can = BiometricManager.from(activity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
     if (can != BiometricManager.BIOMETRIC_SUCCESS) {
         onFail("No fingerprint is set up on this phone. Use your PIN.")

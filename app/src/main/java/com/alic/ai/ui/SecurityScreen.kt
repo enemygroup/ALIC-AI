@@ -23,12 +23,14 @@ import java.util.Date
 
 /** Owner security: biometric status, last unlock, and PIN change (the current PIN re-verifies the owner). */
 @Composable
-fun SecuritySettingsScreen(nav: NavController) {
+fun SecuritySettingsScreen(vm: AlicViewModel, nav: NavController) {
     val ctx = LocalContext.current
     var current by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
+    var facePin by remember { mutableStateOf("") }
+    var faceMsg by remember { mutableStateOf("") }
 
     val bio = when (BiometricManager.from(ctx).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)) {
         BiometricManager.BIOMETRIC_SUCCESS -> "Available (fingerprint)"
@@ -54,6 +56,35 @@ fun SecuritySettingsScreen(nav: NavController) {
                     "Note: the fingerprint prompt accepts any fingerprint enrolled on this phone. It cannot tell which person it is.",
                     color = C.Muted, fontSize = 11.sp
                 )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("OWNER FACE")
+            NeoCard(Modifier.fillMaxWidth()) {
+                Text("Owner face: " + if (com.alic.ai.face.FaceLock.hasOwner(ctx)) "Registered" else "Not registered", color = C.Text, fontWeight = FontWeight.SemiBold)
+                Text("Enter your PIN to replace the owner face. The old face stays until the new one is saved.", color = C.Sub, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(facePin, { if (it.length <= 6 && it.all { c -> c.isDigit() }) facePin = it },
+                    label = { Text("PIN") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(), colors = fieldColors(), shape = RoundedCornerShape(14.dp))
+                Spacer(Modifier.height(10.dp))
+                RedButton("Change owner face", {
+                    val wait = AppPin.lockoutRemainingMs(ctx)
+                    when {
+                        wait > 0 -> faceMsg = "Too many wrong PINs. Try again in ${(wait + 999) / 1000}s."
+                        facePin.length < 4 -> faceMsg = "Enter your PIN."
+                        !AppPin.check(ctx, facePin) -> { AppPin.recordFailure(ctx); faceMsg = "Wrong PIN." }
+                        else -> {
+                            AppPin.recordSuccess(ctx)
+                            facePin = ""
+                            com.alic.ai.face.FaceLock.changing = true
+                            vm.faceUnlocked = false
+                        }
+                    }
+                }, Modifier.fillMaxWidth())
+                if (faceMsg.isNotBlank()) Text(faceMsg, color = C.Sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             }
 
             Spacer(Modifier.height(16.dp))

@@ -2,79 +2,110 @@ package com.alic.ai.face
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.PointF
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
-import com.google.mlkit.vision.face.FaceLandmark
 import kotlinx.coroutines.tasks.await
-import kotlin.math.abs
-import kotlin.math.sqrt
+import java.nio.ByteBuffer
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Face lock without any extra model file. Uses ML Kit face landmarks: the distances between 10 facial points,
- * divided by the eye distance, form the face's "shape". The first scan becomes the owner.
- * Limits: this is NOT a secure biometric. Similar faces, photos and different lighting can fool it.
+ * Owner face recognition. ML Kit only finds and crops the face. The MobileFaceNet embedding decides identity.
+ * The owner template is encrypted on the device with an Android Keystore key. No photo or template is uploaded.
  */
 object FaceLock {
-    private const val PREF = "face_lock"
-    private const val THRESHOLD = 0.08f
-    private val points = listOf(
-        FaceLandmark.LEFT_EYE, FaceLandmark.RIGHT_EYE, FaceLandmark.NOSE_BASE,
-        FaceLandmark.MOUTH_LEFT, FaceLandmark.MOUTH_RIGHT, FaceLandmark.MOUTH_BOTTOM,
-        FaceLandmark.LEFT_EAR, FaceLandmark.RIGHT_EAR, FaceLandmark.LEFT_CHEEK, FaceLandmark.RIGHT_CHEEK
-    )
+    /** True while the owner replaces the face: the old template stays until the new one is saved. */
+    @Volatile var changing = false
+
+    private const val PREF = "face_owner"
+    private const val KEY_ALIAS = "alic_owner_face_key_v1"
+    /** Cosine similarity needed to accept. Must be tuned on real phones (false accept / false reject tests). */
+    private const val THRESHOLD = 0.55f
 
     private val detector by lazy {
         FaceDetection.getClient(
             FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
-                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
                 .build()
         )
     }
 
-    fun hasOwner(ctx: Context): Boolean = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).contains("owner")
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+
+    fun hasOwner(ctx: Context): Boolean = prefs(ctx).contains("template")
 
     fun saveOwner(ctx: Context, v: FloatArray) {
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("owner", v.joinToString(",")).apply()
+        val bytes = ByteBuffer.allocate(v.size * 4).also { b -> v.forEach { b.putFloat(it) } }.array()
+        prefs(ctx).edit().putString("template", hex(wrap(bytes))).apply()
     }
 
     fun owner(ctx: Context): FloatArray? {
-        val raw = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("owner", null) ?: return null
-        return raw.split(",").map { it.toFloat() }.toFloatArray()
+        val raw = prefs(ctx).getString("template", null) ?: return null
+        val bytes = unwrap(unhex(raw)) ?: return null
+        if (bytes.size != FaceEmbedder.DIM * 4) return null
+        val b = ByteBuffer.wrap(bytes)
+        return FloatArray(FaceEmbedder.DIM) { b.getFloat() }
     }
 
-    /** Features of the largest front-facing face, or null if none is clear. */
-    suspend fun featuresOf(bmp: Bitmap): FloatArray? {
+    /** Finds the largest face, crops it with a margin, and returns its embedding. Null if no usable face. */
+    suspend fun featuresOf(ctx: Context, bmp: Bitmap): FloatArray? {
         val faces = detector.process(InputImage.fromBitmap(bmp, 0)).await()
         val face = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() } ?: return null
-        if (abs(face.headEulerAngleY) > 20f || abs(face.headEulerAngleZ) > 20f) return null
-        return features(face)
+        val r = face.boundingBox
+        val pad = (r.width() * 0.3f).toInt()
+        val left = (r.left - pad).coerceAtLeast(0)
+        val top = (r.top - pad).coerceAtLeast(0)
+        val right = (r.right + pad).coerceAtMost(bmp.width)
+        val bottom = (r.bottom + pad).coerceAtMost(bmp.height)
+        if (right <= left || bottom <= top) return null
+        val crop = Bitmap.createBitmap(bmp, left, top, right - left, bottom - top)
+        return FaceEmbedder.embed(ctx, crop)
     }
 
-    private fun features(face: Face): FloatArray? {
-        val pts = points.map { face.getLandmark(it)?.position ?: return null }
-        val eye = dist(pts[0], pts[1])
-        if (eye < 1f) return null
-        val out = ArrayList<Float>()
-        for (i in pts.indices) for (j in i + 1 until pts.size) out.add(dist(pts[i], pts[j]) / eye)
-        return out.toFloatArray()
-    }
-
-    private fun dist(a: PointF, b: PointF): Float {
-        val dx = a.x - b.x
-        val dy = a.y - b.y
-        return sqrt(dx * dx + dy * dy)
-    }
-
-    /** True when the scanned face is close enough to the saved owner face. */
+    /** Compares the live embedding with the owner template. Embeddings are normalized, so the dot product is cosine similarity. */
     fun matches(ctx: Context, f: FloatArray): Boolean {
         val o = owner(ctx) ?: return false
         if (o.size != f.size) return false
-        var s = 0f
-        for (i in o.indices) s += abs(o[i] - f[i])
-        return s / o.size < THRESHOLD
+        var dot = 0f
+        for (i in o.indices) dot += o[i] * f[i]
+        return dot >= THRESHOLD
     }
+
+    // ---- Keystore encryption ----
+    private fun wrapKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return gen.generateKey()
+    }
+
+    private fun wrap(data: ByteArray): ByteArray {
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, wrapKey())
+        return c.iv + c.doFinal(data)
+    }
+
+    private fun unwrap(blob: ByteArray): ByteArray? = try {
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, wrapKey(), GCMParameterSpec(128, blob.copyOfRange(0, 12)))
+        c.doFinal(blob.copyOfRange(12, blob.size))
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
+    private fun unhex(s: String): ByteArray = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }

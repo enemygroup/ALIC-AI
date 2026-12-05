@@ -12,6 +12,7 @@ val ksPath: String? = System.getenv("ALIC_KEYSTORE_PATH")
 
 android {
     namespace = "com.alic.ai"
+    androidResources { noCompress += "tflite" }
     compileSdk = 34
 
     defaultConfig {
@@ -86,6 +87,7 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
     // Licence login and key check (Firebase Auth + Firestore)

@@ -171,7 +171,8 @@ class AppLauncher(private val ctx: Context) {
             } catch (e: Exception) { /* fall through to YouTube */ }
         }
         try {
-            start(Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube").putExtra("query", query))
+            start(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$q"))
+                .setPackage("com.google.android.youtube"))
             return "Searching YouTube for $query."
         } catch (e: Exception) { /* fall through */ }
         start(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$q")))

@@ -33,15 +33,13 @@ object AlicOverlay {
         val manager = app.getSystemService(WindowManager::class.java) ?: return false
         val dm = app.resources.displayMetrics
         val v = PopupView(app, LiveSessionController.settings.popupAnimation) { close("close button", true) }
-        val width = minOf(dm.widthPixels - (32 * dm.density).toInt(), (420 * dm.density).toInt())
         val lp = WindowManager.LayoutParams(
-            width, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = (28 * dm.density).toInt() }
+        ).apply { gravity = Gravity.END or Gravity.BOTTOM; x = (14 * dm.density).toInt(); y = (150 * dm.density).toInt() }
         try {
             manager.addView(v, lp)
         } catch (e: Exception) {
