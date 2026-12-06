@@ -74,7 +74,7 @@ object ProjectParser {
 
 /** Saves files to Download/ALIC_AI/... using MediaStore on Android 10+ and the public folder on older versions. */
 object ProjectSaver {
-    private const val ROOT = "ALIC_AI"
+    private const val ROOT = "Alic Mobile"
 
     data class Result(val saved: Int, val failed: Int, val bytes: Long, val zipPath: String?, val zipBytes: Int)
 

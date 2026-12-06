@@ -100,8 +100,26 @@ private enum class LockStage { CREATE, CONFIRM, PIN, FINGERPRINT }
 fun AppLockScreen(onUnlocked: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx as? FragmentActivity
-    val setup = !AppPin.hasPin(ctx)
-    var stage by remember { mutableStateOf(if (setup) LockStage.CREATE else LockStage.PIN) }
+    val faceOn = AppPin.isOn(ctx, "face")
+    val fpUsable = AppPin.isOn(ctx, "fp") && activity != null &&
+        BiometricManager.from(ctx).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+    // Never leave the user with no way in: if nothing usable is on, PIN is used
+    val pinOn = AppPin.isOn(ctx, "pin") || (!faceOn && !fpUsable)
+    // Only the chosen method is shown. Face lock stands alone (PIN is a backup only if PIN is on)
+    if (faceOn) {
+        FaceLockScreen(onUnlocked = onUnlocked, allowPin = pinOn)
+        return
+    }
+    val setup = pinOn && !AppPin.hasPin(ctx)
+    var stage by remember {
+        mutableStateOf(
+            when {
+                setup -> LockStage.CREATE
+                pinOn -> LockStage.PIN
+                else -> LockStage.FINGERPRINT
+            }
+        )
+    }
     var entry by remember { mutableStateOf("") }
     var firstPin by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf(if (setup) "Create a $PIN_LEN-digit PIN" else "Enter your PIN") }
@@ -184,6 +202,7 @@ fun AppLockScreen(onUnlocked: () -> Unit) {
                 FingerprintPane(
                     setup = setup,
                     activity = activity,
+                    allowPin = pinOn,
                     onSuccess = onUnlocked,
                     onUsePin = { stage = LockStage.PIN; msg = "Enter your PIN" }
                 )
@@ -195,7 +214,7 @@ fun AppLockScreen(onUnlocked: () -> Unit) {
                     entry = entry,
                     shakeX = shake.value,
                     canConfirm = canConfirm,
-                    showFingerprintLink = !setup && activity != null,
+                    showFingerprintLink = fpUsable && !setup,
                     onDigit = { press(it) },
                     onBackspace = { backspace() },
                     onConfirm = { confirm() },
@@ -283,9 +302,11 @@ private fun PinPane(
 private fun FingerprintPane(
     setup: Boolean,
     activity: FragmentActivity?,
+    allowPin: Boolean,
     onSuccess: () -> Unit,
     onUsePin: () -> Unit
 ) {
+    val ctxF = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(0) }            // 0 idle, 1 scanning, 2 success, 3 error
     var status by remember { mutableStateOf(if (setup) "Turn on fingerprint unlock" else "Place your finger on the sensor") }
@@ -299,6 +320,7 @@ private fun FingerprintPane(
             {
                 state = 2
                 status = "Unlocked"
+                if (setup) AppPin.setOn(ctxF, "fp", true)
                 scope.launch { delay(650); onSuccess() }
             },
             { err -> state = 3; status = err }
@@ -361,7 +383,7 @@ private fun FingerprintPane(
         } else {
             BlueButton(if (state == 3) "Try again" else "Touch to unlock", { scan() }, Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
-            Text("Use PIN", color = Cyan, fontSize = 14.sp, modifier = Modifier.clickable { onUsePin() }.padding(8.dp))
+            if (allowPin) Text("Use PIN", color = Cyan, fontSize = 14.sp, modifier = Modifier.clickable { onUsePin() }.padding(8.dp))
         }
     }
 }

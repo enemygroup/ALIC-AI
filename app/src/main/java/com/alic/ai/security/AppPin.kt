@@ -33,6 +33,13 @@ object AppPin {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
+    /** Lock methods chosen in Settings: "pin", "fp" (fingerprint), "face". PIN is on by default. */
+    fun isOn(ctx: Context, key: String): Boolean = prefs(ctx).getBoolean("m_$key", key == "pin")
+
+    fun setOn(ctx: Context, key: String, on: Boolean) {
+        prefs(ctx).edit().putBoolean("m_$key", on).apply()
+    }
+
     fun hasPin(ctx: Context): Boolean = prefs(ctx).contains("verifier") || prefs(ctx).contains("hash")
 
     fun setPin(ctx: Context, pin: String) {

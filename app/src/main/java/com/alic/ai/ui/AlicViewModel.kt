@@ -136,6 +136,8 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
     var faceUnlocked by mutableStateOf(false)
     /** PIN / fingerprint lock. Starts locked every time the app opens. */
     var appUnlocked by mutableStateOf(false)
+    /** Set when the permissions step is complete for this launch. */
+    var permissionsOk by mutableStateOf(false)
 
     /** Called when the PIN or fingerprint succeeds. */
     fun markUnlocked() {
@@ -168,6 +170,15 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
         }
         faceUnlocked = !com.alic.ai.face.FaceLock.hasOwner(ctx)
         voice.init()
+        // Spoken coding requests (Live voice) go to the same coding agent as typed ones
+        com.alic.ai.live.LiveSessionController.codingHandler = { req ->
+            viewModelScope.launch {
+                if (!busy) {
+                    messages = messages + ChatMessage(role = "user", text = req)
+                    startCoding(req)
+                }
+            }
+        }
         refreshLicence()
         LiveSessionController.projectHook = { a -> startProject(a) }
         online = cm.activeNetwork != null
@@ -220,6 +231,7 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
 
     fun send(text: String) {
         val t = text.trim()
+        if (codingRunning && isCancelWord(t)) { cancelCoding(); return }
         if (t.isEmpty() || busy) return
         messages = messages + ChatMessage(role = "user", text = t)
         val cmd = CommandRouter.parse(t)
@@ -227,6 +239,7 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
             if (settings.confirmActions) pendingCommand = cmd else runCommand(cmd)
             return
         }
+        if (com.alic.ai.projectbuild.CodingAgent.isCodingRequest(t)) { startCoding(t); return }
         ask()
     }
 
@@ -234,6 +247,54 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
         val c = pendingCommand ?: return
         pendingCommand = null
         if (ok) runCommand(c) else { messages = messages + ChatMessage(role = "model", text = "Cancelled."); persist() }
+    }
+
+    private var codingRunning = false
+    private var cancelRequested = false
+
+    private fun isCancelWord(t: String): Boolean {
+        val x = t.lowercase()
+        return listOf("cancel", "ruko", "band karo", "rok do").any { x.contains(it) }
+    }
+
+    /** Stops a running coding job. Files already written stay on the device. */
+    private fun cancelCoding() {
+        cancelRequested = true
+        job?.cancel()
+        messages = messages + ChatMessage(role = "model", text = "Sir, coding cancel kar di. Jo files ban chuki thi woh Download/Alic Mobile mein hain.")
+        persist()
+    }
+
+    /** Coding mode: real progress lines in chat, then a report that only claims success when files are saved. */
+    private fun startCoding(request: String) {
+        job?.cancel()
+        busy = true; chatOrb = OrbState.THINKING
+        codingRunning = true; cancelRequested = false
+        messages = messages + ChatMessage(role = "model", text = "Sir, main aapka project bana raha hoon. Rokne ke liye \"cancel karo\" bolein.")
+        persist()
+        job = viewModelScope.launch {
+            val report = try {
+                withContext(Dispatchers.IO) {
+                    com.alic.ai.projectbuild.CodingAgent.build(ctx, geminiCode, cfg(), request) { line ->
+                        viewModelScope.launch {
+                            messages = messages + ChatMessage(role = "model", text = line)
+                            persist()
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                null
+            }
+            if (!cancelRequested) {
+                val text = if (report == null) "Sir, coding ruk gaya. Dobara try karein."
+                else com.alic.ai.projectbuild.CodingAgent.summary(report)
+                messages = messages + ChatMessage(role = "model", text = text)
+                persist()
+            }
+            codingRunning = false
+            busy = false
+            chatOrb = OrbState.IDLE
+        }
     }
 
     private fun runCommand(c: Command) {

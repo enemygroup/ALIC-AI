@@ -305,7 +305,6 @@ fun SettingsScreen(vm: AlicViewModel, nav: NavController) {
         ScreenHeader(uiBold("Settings"), onBack = { nav.popBackStack() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             SectionTitle(uiBold("AI SETTINGS"))
-            ListRow(Icons.Filled.Key, "Gemini API key", if (vm.hasKey) "Configured (${vm.currentKeyHint()})" else "Not set", onClick = { nav.navigate("aiconfig") })
             ListRow(Icons.Filled.Tune, "AI behaviour", "Response style: ${listOf("Concise", "Balanced", "Detailed")[s.responseStyle.coerceIn(0, 2)]}", onClick = { nav.navigate("aiconfig") })
             ListRow(Icons.Filled.Psychology, "Memory", if (s.memoryEnabled) "On: ${s.memoryNotes.size} notes" else "Off") {
                 Switch(s.memoryEnabled, { v -> vm.updateSettings { it.copy(memoryEnabled = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = C.Red, checkedThumbColor = C.OnPrimary))
@@ -313,14 +312,12 @@ fun SettingsScreen(vm: AlicViewModel, nav: NavController) {
             ListRow(Icons.Filled.History, "Conversation history", "${vm.conversations.size} saved", onClick = { nav.navigate("history") })
             SectionTitle(uiBold("VOICE"))
             ListRow(Icons.Filled.RecordVoiceOver, uiBold("Assistant persona"), uiBold("ULTRON · Deep, powerful male voice (fixed)"))
-            ListRow(Icons.Filled.GraphicEq, uiBold("Voice"), uiBold("Charon (deep male, fixed)"))
             ListRow(Icons.Filled.Hearing, "Reply only after “Hey Alic” (Live)", if (s.liveWakeOnly) "On: say Hey Alic first, then ask. Other voices are ignored." else "Off: ALIC answers any voice in Live") {
                 Switch(s.liveWakeOnly, { v -> vm.updateSettings { it.copy(liveWakeOnly = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = C.Red, checkedThumbColor = C.OnPrimary))
             }
             ListRow(Icons.Filled.Campaign, "Voice interruption", if (s.voiceInterruption) "On: you can interrupt ALIC" else "Off: mic is muted while ALIC speaks") {
                 Switch(s.voiceInterruption, { v -> vm.updateSettings { it.copy(voiceInterruption = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = C.Red, checkedThumbColor = C.OnPrimary))
             }
-            ListRow(Icons.Filled.Mic, "Microphone permission", if (hasPerm(ctx, android.Manifest.permission.RECORD_AUDIO)) "Granted" else "Not granted", onClick = { nav.navigate("permissions") })
 
             SectionTitle(uiBold("WAKE"))
             ListRow(Icons.Filled.Hearing, "Hey Alic", if (s.wakeEnabled) "On: offline wake word" else "Off", onClick = { nav.navigate("wake") })
@@ -333,12 +330,10 @@ fun SettingsScreen(vm: AlicViewModel, nav: NavController) {
                 Switch(s.popupAnimation, { v -> vm.updateSettings { it.copy(popupAnimation = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = C.Red, checkedThumbColor = C.OnPrimary))
             }
             ListRow(Icons.Filled.Timer, "Silence timeout", "${s.silenceTimeoutSec} seconds", onClick = { nav.navigate("wake") })
-            ListRow(Icons.Filled.Layers, "Overlay permission", if (android.provider.Settings.canDrawOverlays(ctx)) "Allowed" else "Not allowed", onClick = { nav.navigate("permissions") })
 
             SectionTitle(uiBold("APPEARANCE"))
             ListRow(Icons.Filled.Animation, uiBold("Orb Studio"), uiBold("15 orb designs with size, glow, speed and particles"), onClick = { nav.navigate("orbstudio") })
             ListRow(Icons.Filled.Palette, uiBold("Theme Studio"), uiBold("15 complete app themes. Tap one to apply."), onClick = { nav.navigate("themestudio") })
-            ListRow(Icons.Filled.Palette, "Theme", when (s.themeMode) { "light" -> "Light"; "sunset" -> "Sunset"; else -> "Dark" }) {}
             ChipsRow(listOf("dark" to "Dark", "light" to "Light", "sunset" to "Sunset"), s.themeMode) { v -> vm.updateSettings { it.copy(themeMode = v) } }
             Spacer(Modifier.height(8.dp))
             AccentPicker(s.accent) { id -> vm.updateSettings { it.copy(accent = id) } }

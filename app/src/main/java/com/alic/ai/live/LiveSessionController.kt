@@ -79,6 +79,19 @@ object LiveSessionController {
     private var ticker: Job? = null
     private var wakeGate: LiveWakeGate? = null
     private val userBuf = StringBuilder()
+
+    /** Set by the app. Called with the spoken request when it asks for a project (e.g. "website banao"). */
+    @Volatile var codingHandler: ((String) -> Unit)? = null
+    private var codingTriggered = false
+
+    private fun maybeStartCoding() {
+        val text = userBuf.toString().trim()
+        if (codingTriggered || text.isBlank()) return
+        if (com.alic.ai.projectbuild.CodingAgent.isCodingRequest(text)) {
+            codingTriggered = true
+            codingHandler?.invoke(text)
+        }
+    }
     private var userSpoke = false
     private var lastLoudMs = 0L
 
@@ -194,8 +207,10 @@ object LiveSessionController {
                 if (e.v > 0.06f) lastLoudMs = SystemClock.elapsedRealtime()
             }
             is GeminiLive.Ev.Speaking -> {
+                // The user's sentence is complete when ALIC starts answering: check it for a coding request first
+                if (e.on) maybeStartCoding()
                 phase = if (e.on) Phase.SPEAKING else Phase.LISTENING
-                if (e.on || !e.on) { userBuf.setLength(0); userSpoke = false }
+                if (e.on || !e.on) { userBuf.setLength(0); userSpoke = false; codingTriggered = false }
             }
             is GeminiLive.Ev.Transcript -> {
                 if (e.user) {
