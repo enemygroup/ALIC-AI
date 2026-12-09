@@ -76,6 +76,7 @@ fun FaceLockScreen(onUnlocked: () -> Unit, allowPin: Boolean = false) {
     var pin by remember { mutableStateOf("") }
     var cameraOn by remember { mutableStateOf(false) }
     var captureTick by remember { mutableStateOf(0) }
+    val samples = remember { mutableListOf<FloatArray>() }
 
     fun succeed() {
         state = 2
@@ -101,9 +102,16 @@ fun FaceLockScreen(onUnlocked: () -> Unit, allowPin: Boolean = false) {
                 return@launch
             }
             if (setup) {
-                FaceLock.saveOwner(ctx, f)
-                FaceLock.changing = false
-                succeed()
+                samples += f
+                if (samples.size < 3) {
+                    state = 0
+                    msg = "Good. Capture ${samples.size + 1} of 3. Move your head slightly."
+                } else {
+                    FaceLock.enroll(ctx, samples.toList())
+                    samples.clear()
+                    FaceLock.changing = false
+                    succeed()
+                }
             } else if (FaceLock.matches(ctx, f)) {
                 succeed()
             } else {

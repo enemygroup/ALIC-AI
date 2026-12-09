@@ -1,6 +1,7 @@
 package com.alic.ai.ui
 
 import com.alic.ai.data.ReplyLanguages
+import com.alic.ai.data.MemoryItems
 
 import android.graphics.Bitmap
 import android.net.Uri
@@ -306,7 +307,7 @@ fun SettingsScreen(vm: AlicViewModel, nav: NavController) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             SectionTitle(uiBold("AI SETTINGS"))
             ListRow(Icons.Filled.Tune, "AI behaviour", "Response style: ${listOf("Concise", "Balanced", "Detailed")[s.responseStyle.coerceIn(0, 2)]}", onClick = { nav.navigate("aiconfig") })
-            ListRow(Icons.Filled.Psychology, "Memory", if (s.memoryEnabled) "On: ${s.memoryNotes.size} notes" else "Off") {
+            ListRow(Icons.Filled.Psychology, "Memory", if (s.memoryEnabled) "On: ${MemoryItems.list(s.memoryItemsJson).size} saved" else "Off", onClick = { nav.navigate("memory") }) {
                 Switch(s.memoryEnabled, { v -> vm.updateSettings { it.copy(memoryEnabled = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = C.Red, checkedThumbColor = C.OnPrimary))
             }
             ListRow(Icons.Filled.History, "Conversation history", "${vm.conversations.size} saved", onClick = { nav.navigate("history") })
@@ -359,6 +360,7 @@ fun SettingsScreen(vm: AlicViewModel, nav: NavController) {
             ListRow(Icons.Filled.Info, "Reply language", ReplyLanguages.byId(s.replyLanguage).label, onClick = { nav.navigate("language") })
             ListRow(Icons.Filled.Lock, "Owner security", "PIN, fingerprint and lock status", onClick = { nav.navigate("security") })
             ListRow(Icons.Filled.Info, "API keys", "Gemini, OpenAI, Groq, Tavily, YouTube", onClick = { nav.navigate("apikeys") })
+            ListRow(Icons.Filled.Face, "Overlay character", s.overlayAvatar.replaceFirstChar { it.uppercase() }, onClick = { nav.navigate("avatars") })
             UpgradeRow()
 
             SectionTitle(uiBold("AUTOMATION"))

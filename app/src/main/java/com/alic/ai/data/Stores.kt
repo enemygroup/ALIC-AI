@@ -27,6 +27,9 @@ class SettingsStore(private val ctx: Context) {
         val haptics = booleanPreferencesKey("haptics")
         val anim = booleanPreferencesKey("anim")
         val memory = booleanPreferencesKey("memory")
+        val memItems = stringPreferencesKey("mem_items")
+        val memFolders = stringPreferencesKey("mem_folders")
+        val overlayAvatar = stringPreferencesKey("overlay_avatar")
         val notes = stringPreferencesKey("notes")
         val confirm = booleanPreferencesKey("confirm_actions_v2")
         val notif = booleanPreferencesKey("notif")
@@ -79,6 +82,9 @@ class SettingsStore(private val ctx: Context) {
             animations = p[K.anim] ?: d.animations,
             memoryEnabled = p[K.memory] ?: d.memoryEnabled,
             memoryNotes = (p[K.notes] ?: "").split('\u0001').filter { it.isNotBlank() },
+            memoryItemsJson = p[K.memItems] ?: d.memoryItemsJson,
+            memoryFolders = p[K.memFolders] ?: d.memoryFolders,
+            overlayAvatar = p[K.overlayAvatar] ?: d.overlayAvatar,
             confirmActions = p[K.confirm] ?: d.confirmActions,
             notifications = p[K.notif] ?: d.notifications,
             guest = p[K.guest] ?: d.guest,
@@ -123,7 +129,7 @@ class SettingsStore(private val ctx: Context) {
             p[K.ttsVoice] = s.ttsVoice; p[K.deep] = s.deepVoice; p[K.pitch] = s.pitch
             p[K.speed] = s.speed; p[K.language] = s.language; p[K.haptics] = s.haptics
             p[K.anim] = s.animations; p[K.memory] = s.memoryEnabled
-            p[K.notes] = s.memoryNotes.joinToString("\u0001"); p[K.confirm] = s.confirmActions
+            p[K.notes] = s.memoryNotes.joinToString("\u0001"); p[K.memItems] = s.memoryItemsJson; p[K.memFolders] = s.memoryFolders; p[K.overlayAvatar] = s.overlayAvatar; p[K.confirm] = s.confirmActions
             p[K.notif] = s.notifications; p[K.guest] = s.guest; p[K.theme] = s.themeMode; p[K.accent] = s.accent
             p[K.wakeEnabled] = s.wakeEnabled; p[K.wakeAlwaysOn] = s.wakeAlwaysOn; p[K.wakeSound] = s.wakeSound
             p[K.wakeSens] = s.wakeSensitivity; p[K.popupAnim] = s.popupAnimation

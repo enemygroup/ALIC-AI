@@ -239,6 +239,7 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
             if (settings.confirmActions) pendingCommand = cmd else runCommand(cmd)
             return
         }
+        if (handleMemoryCommand(t)) return
         if (com.alic.ai.projectbuild.CodingAgent.isCodingRequest(t)) { startCoding(t); return }
         ask()
     }
@@ -247,6 +248,38 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
         val c = pendingCommand ?: return
         pendingCommand = null
         if (ok) runCommand(c) else { messages = messages + ChatMessage(role = "model", text = "Cancelled."); persist() }
+    }
+
+    /** "memory me study folder me save karo: text". Saves only when the user asks. Returns true if handled. */
+    private fun handleMemoryCommand(t: String): Boolean {
+        val lower = t.lowercase()
+        if (!lower.contains("folder") || !listOf("save", "rakh", "add", "likh").any { lower.contains(it) }) return false
+        val fm = Regex("(?i)([\p{L}\d ]{1,24}?)\s+folder").find(t) ?: return false
+        val wanted = fm.groupValues[1].replace(Regex("(?i)^(memory\s+)?(me\s+)?"), "").trim()
+        if (wanted.isBlank()) return false
+        val colon = t.indexOf(':')
+        val content = if (colon >= 0) t.substring(colon + 1).trim()
+        else Regex("(?i)(save|rakh|add|likh)\w*(\s+kar(o|\s+do|do))?").find(t)
+            ?.let { t.substring(it.range.last + 1).trim() } ?: ""
+        val known = com.alic.ai.data.MemoryItems.folders(settings.memoryFolders)
+        val folder = known.firstOrNull { it.equals(wanted, ignoreCase = true) } ?: wanted.take(20)
+        val reply = when {
+            content.isBlank() -> "Sir, kya save karna hai? Example: memory me study folder me save karo: kal exam hai."
+            else -> {
+                val items = com.alic.ai.data.MemoryItems.list(settings.memoryItemsJson) +
+                    com.alic.ai.data.MemItem(folder, content, System.currentTimeMillis())
+                val newFolders = if (known.any { it.equals(folder, ignoreCase = true) }) known else known + folder
+                updateSettings { it.copy(
+                    memoryItemsJson = com.alic.ai.data.MemoryItems.toJson(items),
+                    memoryFolders = com.alic.ai.data.MemoryItems.joinFolders(newFolders)
+                ) }
+                "Sir, "$folder" folder mein save kar diya. Ye memory tab tak rahegi jab tak aap delete na karein."
+            }
+        }
+        messages = messages + ChatMessage(role = "user", text = t)
+        messages = messages + ChatMessage(role = "model", text = reply)
+        persist()
+        return true
     }
 
     private var codingRunning = false
@@ -431,7 +464,7 @@ class AlicViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteAllMyData() {
         clearAllHistory()
-        updateSettings { it.copy(memoryNotes = emptyList()) }
+        updateSettings { it.copy(memoryNotes = emptyList(), memoryItemsJson = "[]") }
         toast = "Your data was deleted."
     }
 

@@ -16,7 +16,8 @@ import java.io.RandomAccessFile
  * Keep the model's internal folders (am, conf, graph, ivector) exactly as they are.
  */
 object VoskModelManager {
-    private val ASSET_CANDIDATES = listOf("model-en-us", "model-hi")
+    // Hindi stays the default (the existing "Hey Alic" phrases need it). English is used only when Hindi is missing.
+    private val ASSET_CANDIDATES = listOf("model-hi", "model-en-us")
     private const val TARGET = "vosk-model"
     private const val MARKER = ".alic_source"
 

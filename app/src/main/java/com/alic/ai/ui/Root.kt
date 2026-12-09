@@ -122,6 +122,8 @@ fun AlicRoot(vm: AlicViewModel) {
             composable("language") { LanguageScreen(vm, nav) }
             composable("security") { SecuritySettingsScreen(vm, nav) }
             composable("apikeys") { ApiKeysScreen(vm, nav) }
+            composable("memory") { MemoryScreen(vm, nav) }
+            composable("avatars") { AvatarScreen(vm, nav) }
             composable("imagegen") { ImageGenScreen(vm, nav) }
             composable("fileassist") { FileAssistScreen(vm, nav) }
             composable("vision") { VisionScreen(vm, nav) }

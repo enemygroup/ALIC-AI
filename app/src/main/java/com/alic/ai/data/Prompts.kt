@@ -15,8 +15,7 @@ object Prompts {
         val style = listOf(
             "Keep answers short and direct.", "Give balanced, clear answers.", "Give detailed, thorough answers."
         )[s.responseStyle.coerceIn(0, 2)]
-        val mem = if (s.memoryEnabled && s.memoryNotes.isNotEmpty())
-            "\nUser-approved notes to remember:\n" + s.memoryNotes.joinToString("\n") { "- $it" } else ""
+        val mem = MemoryItems.promptBlock(s)
         val p = Personas.byId("ultron")
         val gender = if (p.female)
             "Speak in first person as a woman (in Hindi use feminine forms such as \"main karungi\", \"main kar sakti hoon\"). "

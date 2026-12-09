@@ -8,6 +8,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import kotlinx.coroutines.tasks.await
+import kotlin.math.sqrt
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -26,7 +27,8 @@ object FaceLock {
     private const val PREF = "face_owner"
     private const val KEY_ALIAS = "alic_owner_face_key_v1"
     /** Cosine similarity needed to accept. Must be tuned on real phones (false accept / false reject tests). */
-    private const val THRESHOLD = 0.55f
+    /** Used only for owners registered before per-owner calibration. Strict on purpose. */
+    private const val DEFAULT_THRESHOLD = 0.75f
 
     private val detector by lazy {
         FaceDetection.getClient(
@@ -39,6 +41,29 @@ object FaceLock {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
     fun hasOwner(ctx: Context): Boolean = prefs(ctx).contains("template")
+
+    /**
+     * Registers the owner from several captures: the template is the normalized mean of the samples,
+     * and the threshold is set from how similar the owner's own captures are (never below 0.70).
+     */
+    fun enroll(ctx: Context, samples: List<FloatArray>) {
+        val dim = samples[0].size
+        val mean = FloatArray(dim)
+        for (s in samples) for (i in 0 until dim) mean[i] += s[i]
+        var norm = 0f
+        for (x in mean) norm += x * x
+        norm = sqrt(norm).coerceAtLeast(1e-6f)
+        val template = FloatArray(dim) { mean[it] / norm }
+        var minSim = 1f
+        for (i in samples.indices) for (j in i + 1 until samples.size) {
+            var d = 0f
+            for (k in 0 until dim) d += samples[i][k] * samples[j][k]
+            if (d < minSim) minSim = d
+        }
+        val threshold = (minSim - 0.08f).coerceIn(0.70f, 0.90f)
+        saveOwner(ctx, template)
+        prefs(ctx).edit().putFloat("threshold", threshold).apply()
+    }
 
     fun saveOwner(ctx: Context, v: FloatArray) {
         val bytes = ByteBuffer.allocate(v.size * 4).also { b -> v.forEach { b.putFloat(it) } }.array()
@@ -74,7 +99,8 @@ object FaceLock {
         if (o.size != f.size) return false
         var dot = 0f
         for (i in o.indices) dot += o[i] * f[i]
-        return dot >= THRESHOLD
+        val threshold = prefs(ctx).getFloat("threshold", DEFAULT_THRESHOLD)
+        return dot >= threshold
     }
 
     // ---- Keystore encryption ----
