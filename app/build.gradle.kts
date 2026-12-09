@@ -39,9 +39,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (!ksPath.isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            // Real release key when the keystore secrets exist; otherwise the debug key,
+            // so the release APK is always installable (not for Play Store distribution).
+            signingConfig = if (!ksPath.isNullOrBlank()) signingConfigs.getByName("release")
+                else signingConfigs.getByName("debug")
         }
     }
 
